@@ -1,11 +1,23 @@
 package gr_xlsx
 
 import (
+	"strconv"
+
 	"github.com/xuri/excelize/v2"
 )
 
 type Workbook struct {
 	file *excelize.File
+}
+
+func colRef(n int) string {
+	var out []byte
+	for n > 0 {
+		n--
+		out = append([]byte{byte('A' + n%26)}, out...)
+		n /= 26
+	}
+	return string(out)
 }
 
 func New() *Workbook {
@@ -37,4 +49,20 @@ func (w *Workbook) DeleteSheet(name string) error {
 
 func (w *Workbook) Save(filePath string) error {
 	return w.file.SaveAs(filePath)
+}
+
+func (w *Workbook) SetCellValue(sheet string, col int, row int, value any) error {
+	cell := colRef(col) + strconv.Itoa(row)
+	return w.file.SetCellValue(sheet, cell, value)
+}
+
+func (w *Workbook) SetHeaders(sheet string, headers []string) error {
+	for i, s := range headers {
+		cell := colRef(i + 1) + "1"
+		err := w.file.SetCellValue(sheet, cell, s)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
