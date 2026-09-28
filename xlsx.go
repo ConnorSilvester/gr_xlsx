@@ -10,6 +10,20 @@ type Workbook struct {
 	file *excelize.File
 }
 
+type Style struct {
+	Font Font
+	Fill Fill
+}
+
+type Fill struct {
+	Color string
+}
+
+type Font struct {
+	Color string
+	Bold  bool
+}
+
 func colRef(n int) string {
 	var out []byte
 	for n > 0 {
@@ -18,6 +32,20 @@ func colRef(n int) string {
 		n /= 26
 	}
 	return string(out)
+}
+
+func toExcelizeStyle(s Style) *excelize.Style {
+	return &excelize.Style{
+		Font: &excelize.Font{
+			Color: s.Font.Color,
+			Bold:  s.Font.Bold,
+		},
+		Fill: excelize.Fill{
+			Type:    "pattern",
+			Pattern: 1,
+			Color:   []string{s.Fill.Color},
+		},
+	}
 }
 
 func New() *Workbook {
@@ -54,6 +82,17 @@ func (w *Workbook) Save(filePath string) error {
 func (w *Workbook) SetCellValue(sheet string, col int, row int, value any) error {
 	cell := colRef(col) + strconv.Itoa(row)
 	return w.file.SetCellValue(sheet, cell, value)
+}
+
+func (w *Workbook) SetCellStyle(sheet string, col, row int, style Style) error {
+	cell := colRef(col) + strconv.Itoa(row)
+
+	id, err := w.file.NewStyle(toExcelizeStyle(style))
+	if err != nil {
+		return err
+	}
+
+	return w.file.SetCellStyle(sheet, cell, cell, id)
 }
 
 func (w *Workbook) SetColWidth(sheet string, col int, width float64) error {
