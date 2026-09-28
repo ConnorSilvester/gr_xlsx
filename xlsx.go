@@ -56,9 +56,33 @@ func (w *Workbook) SetCellValue(sheet string, col int, row int, value any) error
 	return w.file.SetCellValue(sheet, cell, value)
 }
 
+func (w *Workbook) SetColWidth(sheet string, col int, width float64) error {
+	cell := colRef(col)
+	return w.file.SetColWidth(sheet, cell, cell, width)
+}
+
+func (w *Workbook) SetActiveSheet(sheet string) error {
+	index, err := w.file.GetSheetIndex(sheet)
+	w.file.SetActiveSheet(index)
+	return err
+}
+
+func (w *Workbook) FreezeHeaders(sheet string) error {
+	err := w.file.SetPanes(sheet, &excelize.Panes{
+		Freeze:      true,
+		YSplit:      1,
+		TopLeftCell: "A2",
+		ActivePane:  "bottomLeft",
+		Selection: []excelize.Selection{
+			{SQRef: "A2", ActiveCell: "A2", Pane: "bottomLeft"},
+		},
+	})
+	return err
+}
+
 func (w *Workbook) SetHeaders(sheet string, headers []string) error {
 	for i, s := range headers {
-		cell := colRef(i + 1) + "1"
+		cell := colRef(i+1) + "1"
 		err := w.file.SetCellValue(sheet, cell, s)
 		if err != nil {
 			return err
