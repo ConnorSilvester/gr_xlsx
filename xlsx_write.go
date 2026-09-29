@@ -100,6 +100,12 @@ func (w *Workbook) SetColWidth(sheet string, col int, width float64) error {
 	return w.file.SetColWidth(sheet, cell, cell, width)
 }
 
+func (w *Workbook) SetColWidthRange(sheet string, startCol int, endCol int, width float64) error {
+	startCell := colRef(startCol)
+	endCell := colRef(endCol)
+	return w.file.SetColWidth(sheet, startCell, endCell, width)
+}
+
 func (w *Workbook) SetActiveSheet(sheet string) error {
 	index, err := w.file.GetSheetIndex(sheet)
 	w.file.SetActiveSheet(index)
