@@ -7,6 +7,8 @@
 package gr_xlsx
 
 import (
+	"strings"
+
 	"github.com/xuri/excelize/v2"
 )
 
@@ -96,6 +98,29 @@ func (sheet *XLSXSheet) FindTitleIndexs(title string) []int {
 	var result []int
 	for i, s := range sheet.Titles {
 		if s == title {
+			result = append(result, i)
+		}
+	}
+	return result
+}
+
+// FindTitleIndexContains returns the index of the first title that contains the given substring.
+// Returns -1 if no title contains the substring.
+func (sheet *XLSXSheet) FindTitleIndexContains(substr string) int {
+	for i, s := range sheet.Titles {
+		if strings.Contains(s, substr) {
+			return i
+		}
+	}
+	return -1
+}
+
+// FindTitleIndexsContains finds all indexes of titles that contain the given substring.
+// Returns an empty list if no title contains the substring.
+func (sheet *XLSXSheet) FindTitleIndexsContains(substr string) []int {
+	var result []int
+	for i, s := range sheet.Titles {
+		if strings.Contains(s, substr) {
 			result = append(result, i)
 		}
 	}
