@@ -7,31 +7,32 @@
 package gr_xlsx
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/xuri/excelize/v2"
 )
 
-// XLSXFile represents an in-memory XLSX workbook
-// Contains many sheets
+// XLSXFile represents an in-memory XLSX workbook.
+// Contains many sheets.
 type XLSXFile struct {
 	Sheets []XLSXSheet
 }
 
-// XLSXSheet represents an single in-memory XLSX sheet
+// XLSXSheet represents a single in-memory XLSX sheet.
 type XLSXSheet struct {
 	Name   string
 	Titles []string
 	Rows   []XLSXRow
 }
 
-// XLSXRow represents an single in-memory XLSX row
+// XLSXRow represents a single in-memory XLSX row.
 type XLSXRow struct {
 	Fields []string
 }
 
 // ParseFile reads a XLSX file from disk and stores the results in the XLSXFile type.
-// The returned XLSXFile contains a all the Sheet and Row data from the input file.
+// The returned XLSXFile contains all the Sheet and Row data from the input file.
 // Returns an error if the file doesn't exist or the parser fails to read the data.
 func ParseFile(filePath string) (*XLSXFile, error) {
 	f, err := excelize.OpenFile(filePath)
@@ -45,7 +46,7 @@ func ParseFile(filePath string) (*XLSXFile, error) {
 	for _, name := range f.GetSheetList() {
 		rows, err := f.GetRows(name)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 
 		sheet := XLSXSheet{Name: name}
@@ -61,15 +62,24 @@ func ParseFile(filePath string) (*XLSXFile, error) {
 	return out, nil
 }
 
-// FindSheet finds a sheet with a given name and returns it.
+// FindSheet finds a sheet with a given name, comparing case-insensitively.
 // Returns nil if none is found.
 func (file *XLSXFile) FindSheet(name string) *XLSXSheet {
 	for i := range file.Sheets {
-		if file.Sheets[i].Name == name {
+		if strings.EqualFold(file.Sheets[i].Name, name) {
 			return &file.Sheets[i]
 		}
 	}
 	return nil
+}
+
+// LookupSheet finds a sheet with a given name, comparing case-insensitively.
+// Also returns true or false if found.
+func (file *XLSXFile) LookupSheet(name string) (*XLSXSheet, bool) {
+	if s := file.FindSheet(name); s != nil {
+		return s, true
+	}
+	return nil, false
 }
 
 // First returns the first sheet of the file.
@@ -82,49 +92,136 @@ func (file *XLSXFile) First() *XLSXSheet {
 }
 
 // FindTitleIndex finds the first index of the given header.
+// Matching is case-insensitive.
 // Returns -1 if title isn't present in the sheet.
 func (sheet *XLSXSheet) FindTitleIndex(title string) int {
 	for i, s := range sheet.Titles {
-		if s == title {
+		if strings.EqualFold(s, title) {
 			return i
 		}
 	}
 	return -1
 }
 
-// FindTitleIndexs finds all indexs of the given header.
+// FindTitleIndexes finds all indexes of the given header.
+// Matching is case-insensitive.
 // Returns an empty list if title isn't present in the sheet.
-func (sheet *XLSXSheet) FindTitleIndexs(title string) []int {
+func (sheet *XLSXSheet) FindTitleIndexes(title string) []int {
 	var result []int
 	for i, s := range sheet.Titles {
-		if s == title {
+		if strings.EqualFold(s, title) {
 			result = append(result, i)
 		}
 	}
 	return result
 }
 
-// FindTitleIndexContains returns the index of the first title that contains the given substring.
+// FindTitleIndexContains returns the index of the first title that contains the
+// given substring, comparing case-insensitively.
 // Returns -1 if no title contains the substring.
 func (sheet *XLSXSheet) FindTitleIndexContains(substr string) int {
+	substr = strings.ToLower(substr)
 	for i, s := range sheet.Titles {
-		if strings.Contains(s, substr) {
+		if strings.Contains(strings.ToLower(s), substr) {
 			return i
 		}
 	}
 	return -1
 }
 
-// FindTitleIndexsContains finds all indexes of titles that contain the given substring.
+// FindTitleIndexesContains finds all indexes of titles that contain the given
+// substring, comparing case-insensitively.
 // Returns an empty list if no title contains the substring.
-func (sheet *XLSXSheet) FindTitleIndexsContains(substr string) []int {
+func (sheet *XLSXSheet) FindTitleIndexesContains(substr string) []int {
+	substr = strings.ToLower(substr)
 	var result []int
 	for i, s := range sheet.Titles {
-		if strings.Contains(s, substr) {
+		if strings.Contains(strings.ToLower(s), substr) {
 			result = append(result, i)
 		}
 	}
 	return result
+}
+
+// GetRow safely gets a row.
+// Returns the row at the given index or an empty row if nothing is found.
+func (sheet *XLSXSheet) GetRow(index int) XLSXRow {
+	if index < 0 || index >= len(sheet.Rows) {
+		return XLSXRow{}
+	}
+	return sheet.Rows[index]
+}
+
+// LookupRow safely gets a row.
+// Returns the row at the given index or an empty row if nothing is found.
+// Also returns true or false if found.
+func (sheet *XLSXSheet) LookupRow(index int) (XLSXRow, bool) {
+	if index < 0 || index >= len(sheet.Rows) {
+		return XLSXRow{}, false
+	}
+	return sheet.Rows[index], true
+}
+
+// GetField safely gets a field.
+// Returns the string at the given index or an empty string if nothing is found.
+func (row *XLSXRow) GetField(index int) string {
+	if index < 0 || index >= len(row.Fields) {
+		return ""
+	}
+	return row.Fields[index]
+}
+
+// LookupField safely gets a field.
+// Returns the string at the given index or an empty string if nothing is found.
+// Also returns true or false if found.
+func (row *XLSXRow) LookupField(index int) (string, bool) {
+	if index < 0 || index >= len(row.Fields) {
+		return "", false
+	}
+	return row.Fields[index], true
+}
+
+// FieldAt safely gets a field at a given row and field index.
+// Returns the string at the given indexes or an empty string if nothing is found.
+func (sheet *XLSXSheet) FieldAt(rowIndex, fieldIndex int) string {
+	v, _ := sheet.LookupFieldAt(rowIndex, fieldIndex)
+	return v
+}
+
+// LookupFieldAt safely gets a field at a given row and field index.
+// Returns the string at the given indexes or an empty string if nothing is found.
+// Also returns true or false if found.
+func (sheet *XLSXSheet) LookupFieldAt(rowIndex, fieldIndex int) (string, bool) {
+	row, ok := sheet.LookupRow(rowIndex)
+	if !ok {
+		return "", false
+	}
+	return row.LookupField(fieldIndex)
+}
+
+// TitleAt returns the title at index, or "" if out of range.
+func (sheet *XLSXSheet) TitleAt(index int) string {
+	t, _ := sheet.LookupTitleAt(index)
+	return t
+}
+
+// LookupTitleAt safely gets a title at a given index.
+// Returns the title or "" if out of range.
+// Also returns true or false if found.
+func (sheet *XLSXSheet) LookupTitleAt(index int) (string, bool) {
+	if index < 0 || index >= len(sheet.Titles) {
+		return "", false
+	}
+	return sheet.Titles[index], true
+}
+
+// SheetNames returns the names of all sheets in order.
+func (file *XLSXFile) SheetNames() []string {
+	names := make([]string, len(file.Sheets))
+	for i, s := range file.Sheets {
+		names[i] = s.Name
+	}
+	return names
 }
 
 // RowCount returns the number of rows in the sheet, not including the header.
@@ -132,7 +229,12 @@ func (sheet *XLSXSheet) RowCount() int {
 	return len(sheet.Rows)
 }
 
-// RowCount returns the number of columns in the sheet.
+// ColCount returns the number of columns in the sheet.
 func (sheet *XLSXSheet) ColCount() int {
 	return len(sheet.Titles)
+}
+
+// SheetCount returns the number of sheets in the workbook.
+func (file *XLSXFile) SheetCount() int {
+	return len(file.Sheets)
 }
